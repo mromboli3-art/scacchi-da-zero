@@ -23,7 +23,7 @@ export default function App() {
 
   if (active) {
     return (
-      <main>
+      <main className="wide">
         <LessonPlayer
           key={active.id}
           lesson={active}

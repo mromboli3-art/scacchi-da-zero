@@ -2,6 +2,7 @@ import { useMemo, useReducer, useState } from 'react'
 import { Board } from '../board/Board'
 import { createGame, tryMove, type Game } from '../engine/game'
 import type { Lesson, Step } from '../lessons/schema'
+import { Coach } from './Coach'
 import { checkMove, initialState, reduce } from './playerState'
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -61,78 +62,73 @@ export function LessonPlayer({ lesson, onExit, onComplete }: LessonPlayerProps) 
     dispatch({ type: 'answer', correct: ok })
   }
 
+  const boardEl =
+    step.type === 'move' ? (
+      <Board
+        key={state.index}
+        game={game}
+        orientation={step.orientation}
+        onMove={handleMove}
+        disabled={state.feedback === 'correct'}
+        lastMove={lastMove}
+      />
+    ) : step.fen ? (
+      <Board key={state.index} game={game} onMove={() => {}} disabled highlights={step.type === 'text' ? step.highlights : undefined} />
+    ) : null
+
+  const message = step.type === 'text' ? step.body : step.prompt
+
   return (
-    <section className="panel">
+    <section className="lesson">
       <header className="row">
         <button className="icon-btn" onClick={onExit} aria-label="Esci dalla lezione">✕</button>
         <progress value={state.index} max={state.total} aria-label="Avanzamento" />
       </header>
 
-      {step.type === 'text' && (
-        <>
-          {step.title && <h2>{step.title}</h2>}
-          <p className="lead">{step.body}</p>
-          {step.fen && <Board key={state.index} game={game} onMove={() => {}} disabled highlights={step.highlights} />}
-          <button className="primary" onClick={next}>Avanti</button>
-        </>
-      )}
+      <div className={`lesson-layout${boardEl ? '' : ' no-board'}`}>
+        <div className="coach-bubble">
+          <Coach mood={state.feedback === 'wrong' ? 'oops' : state.feedback === 'correct' ? 'happy' : 'idle'} />
+          <div className="bubble">
+            {step.type === 'text' && step.title && <h2>{step.title}</h2>}
+            <p className="lead">{message}</p>
+            {showHint && step.type === 'move' && step.hint && <p className="hint">💡 {step.hint}</p>}
+          </div>
+        </div>
 
-      {step.type === 'move' && (
-        <>
-          <p className="lead">{step.prompt}</p>
-          <Board
-            key={state.index}
-            game={game}
-            orientation={step.orientation}
-            onMove={handleMove}
-            disabled={state.feedback === 'correct'}
-            lastMove={lastMove}
-          />
-          {step.hint && state.feedback !== 'correct' && (
+        {boardEl && <div className="lesson-board">{boardEl}</div>}
+
+        <div className="lesson-actions">
+          {step.type === 'quiz' && (
+            <div className="options">
+              {step.options.map((opt, i) => (
+                <button
+                  key={opt}
+                  disabled={state.feedback === 'correct'}
+                  onClick={() => dispatch({ type: 'answer', correct: i === step.answer })}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          )}
+          {step.type === 'move' && step.hint && state.feedback !== 'correct' && (
             <button className="ghost" onClick={() => setShowHint(true)}>Suggerimento</button>
           )}
-          {showHint && step.hint && <p className="hint">💡 {step.hint}</p>}
           {state.feedback === 'wrong' && (
             <div role="alert" className="feedback bad">
-              <span>Non è questa.</span> <button onClick={retry}>Riprova</button>
+              <span>{step.type === 'quiz' ? 'Non è corretto.' : 'Non è questa.'}</span>
+              <button onClick={retry}>Riprova</button>
             </div>
           )}
           {state.feedback === 'correct' && (
             <div role="status" className="feedback good">
-              <span>Esatto!</span> <button className="primary" onClick={next}>Avanti</button>
-            </div>
-          )}
-        </>
-      )}
-
-      {step.type === 'quiz' && (
-        <>
-          <p className="lead">{step.prompt}</p>
-          {step.fen && <Board key={state.index} game={game} onMove={() => {}} disabled />}
-          <div className="options">
-            {step.options.map((opt, i) => (
-              <button
-                key={opt}
-                disabled={state.feedback === 'correct'}
-                onClick={() => dispatch({ type: 'answer', correct: i === step.answer })}
-              >
-                {opt}
-              </button>
-            ))}
-          </div>
-          {state.feedback === 'wrong' && (
-            <div role="alert" className="feedback bad">
-              <span>Non è corretto.</span> <button onClick={retry}>Riprova</button>
-            </div>
-          )}
-          {state.feedback === 'correct' && (
-            <div role="status" className="feedback good">
-              <span>Corretto! {step.explanation}</span>{' '}
+              <span>{step.type === 'quiz' ? `Corretto! ${step.explanation}` : 'Esatto!'}</span>
               <button className="primary" onClick={next}>Avanti</button>
             </div>
           )}
-        </>
-      )}
+          {step.type === 'text' && <button className="primary big" onClick={next}>Avanti</button>}
+        </div>
+      </div>
     </section>
   )
 }
